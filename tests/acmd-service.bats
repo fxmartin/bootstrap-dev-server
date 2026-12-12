@@ -171,6 +171,11 @@ main"
     assert_contains "${output}" ":/usr/sbin:"
 }
 
+@test "unit tells acmd where this server is, for the fleet overlay's kind line" {
+    run acmd_unit_content
+    assert_contains "${output}" 'Environment="ACM_HOST_LOCATION=Hetzner · Helsinki"'
+}
+
 @test "unit sets no ACM_SDLC_BIN or socket override, so acmd looks sdlc and herdr up itself" {
     run acmd_unit_content
     assert_not_contains "${output}" "ACM_SDLC_BIN"

@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794510555,
-        "narHash": "sha256-2oPn2+G7QfR7lt1UTkzEmB5/pvPe0n2i4JRWLpeeWXg=",
+        "lastModified": 1797099338,
+        "narHash": "sha256-pR2DdgdeHZExtyVDWph1paTghsZ46jJhojt6jT0diWs=",
         "owner": "fxmartin",
         "repo": "agentic-coding-monitor",
-        "rev": "09b64ef039dc5a1e9d78985f0b4843275434a5c4",
+        "rev": "5662de0cc2baeb0cebc1c1d891e388471edeff79",
         "type": "github"
       },
       "original": {
