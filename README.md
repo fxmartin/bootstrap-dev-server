@@ -697,7 +697,8 @@ binary until the next bootstrap run).
 The bootstrap runs it as a systemd **user service**, `~/.config/systemd/user/acmd.service`, the unit
 of acm's `homeManagerModules.acmd` (`ExecStart=~/.nix-profile/bin/acmd`, `Restart=on-failure`,
 `WantedBy=default.target`) with `PATH` set to the profile and `~/.local/bin`, so acmd finds `sdlc` and
-herdr's socket. The unit is rewritten only when its content drifts, followed by `daemon-reload` and
+herdr's socket. It also sets `ACM_HOST_LOCATION=Hetzner · Helsinki`, the label the fleet overlay
+shows under this server's name. The unit is rewritten only when its content drifts, followed by `daemon-reload` and
 `enable --now`. The state directory `~/.local/state/acm` is created with mode `0700`. A previous push
 install (`acm peers deploy`, `make install`: `~/.local/bin/acmd`, `acm` and their `.prev`/`.new`
 copies) is removed, and its unit replaced, so only the Nix-managed daemon runs. That happens only

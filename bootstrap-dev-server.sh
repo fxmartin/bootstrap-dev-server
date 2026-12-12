@@ -2044,6 +2044,8 @@ setup_herdr_service() {
 # `acm peers deploy` refuses it: upgrading acm is a bump of that input by MR.
 # The unit mirrors acm's homeManagerModules.acmd; PATH is herdr's, because acmd
 # runs `sdlc` (in ~/.local/bin) and `herdr`, and reads herdr's default socket.
+# ACM_HOST_LOCATION is the label the fleet overlay shows under this server's
+# name (acm story 16.8-001): the server is in Hetzner's hel1 datacentre.
 acmd_unit_content() {
     cat <<'UNITEOF'
 [Unit]
@@ -2052,6 +2054,7 @@ After=graphical-session.target
 
 [Service]
 Environment="PATH=%h/.nix-profile/bin:%h/.local/bin:/nix/var/nix/profiles/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="ACM_HOST_LOCATION=Hetzner · Helsinki"
 ExecStart=%h/.nix-profile/bin/acmd
 TimeoutStopSec=2
 Restart=on-failure
