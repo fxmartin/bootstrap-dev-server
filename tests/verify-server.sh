@@ -638,6 +638,13 @@ else
     fail "glab --version failed - glab ships in the dev-env Nix profile; re-run the bootstrap"
 fi
 
+# Test 15.3b: a C compiler resolves (cgo, so `go test -race` in Go repos)
+if command -v gcc &>/dev/null || command -v cc &>/dev/null; then
+    pass "C compiler is installed (gcc/cc)"
+else
+    fail "no gcc or cc on PATH - go test -race needs cgo; gcc ships in the dev-env Nix profile (flake.nix), re-run the bootstrap to rebuild it"
+fi
+
 # Test 15.4: login environment exports GITLAB_HOST
 if [[ "${GITLAB_HOST:-}" == "${GITLAB_HOST_EXPECTED}" ]]; then
     pass "GITLAB_HOST=${GITLAB_HOST}"

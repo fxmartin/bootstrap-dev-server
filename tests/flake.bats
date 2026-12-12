@@ -183,10 +183,11 @@ teardown() {
     [ "$status" -eq 0 ]
 }
 
-@test "devPackages carries the sdlc fleet worker's scanners and Go" {
+@test "devPackages carries the sdlc fleet worker's scanners, Go and a C compiler" {
     # fleet-bootstrap.sh refuses to install the worker without semgrep and
-    # osv-scanner; Go repos (agentic-coding-monitor) need go for preflight.
-    for pkg in semgrep osv-scanner go; do
+    # osv-scanner; Go repos (agentic-coding-monitor) need go for preflight, and
+    # go test -race needs cgo, hence a C compiler (gcc).
+    for pkg in semgrep osv-scanner go gcc; do
         run bash -c "sed -n '/devPackages = \\[/,/^        \\];/p' '${PROJECT_ROOT}/flake.nix' | grep -qE 'pkgs\\.${pkg}\\b'"
         [ "$status" -eq 0 ]
     done
