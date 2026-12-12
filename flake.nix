@@ -187,7 +187,8 @@
 
           # sdlc fleet worker: fleet-bootstrap.sh refuses without both scanners
           # (a missing one would pass the coverage gate as SKIPPED), and Go
-          # repos such as agentic-coding-monitor need go for their preflight.
+          # repos such as agentic-coding-monitor need go for their preflight. gcc is there for cgo: `go test -race`
+          # (the repos' `make test`) fails without a C compiler.
           # semgrep goes in as its bin/ only: as a shell input its python3.14
           # deps land on PYTHONPATH and break the sdlc uv tool (python3.12).
           (pkgs.runCommand "semgrep-bin" { } ''
@@ -196,6 +197,7 @@
           '')
           pkgs.osv-scanner
           pkgs.go
+          pkgs.gcc
 
           # Documentation tools
           pkgs.glow  # Terminal markdown renderer

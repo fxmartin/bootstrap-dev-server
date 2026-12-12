@@ -279,6 +279,7 @@ The bootstrap script transforms a bare Ubuntu 24.04 server into a complete dev e
 
 #### Shell Development
 - shellcheck, shfmt, bats
+- gcc (cgo, needed by `go test -race` in the sdlc fleet worker's Go preflight)
 
 #### Containers
 - Podman (rootless)
