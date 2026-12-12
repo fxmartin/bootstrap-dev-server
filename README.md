@@ -856,10 +856,12 @@ The dev server is always on, so its acmd is the aggregator acm's Android app rea
 server side up; the bootstrap runs both, and both are safe to re-run on their own. The steps that
 happen elsewhere are in the [runbook](docs/fleet-onboarding.md#6-android-app-fleet-aggregator).
 
-**Peers.** `config/acm-peers.toml` lists the XPS, the M3 Max and home-lab. They are written to a
+**Peers.** `config/acm-peers.toml` lists the XPS, the M3 Max, home-lab, and the monitor-only agent-memory and
+nas-luxembourg. They are written to a
 marker block in `~/.config/acm/config.toml`, and acmd restarts when the block changes. Peers you add
 outside the block stay, and win over a repository entry with the same label. A `ssh` value may be
-`user@host`: without a user, the login is this server's user.
+`user@host`: without a user, the login is this server's user. A peer whose sshd is not on port 22 takes `port = <n>`
+(the NAS: 2222); the script writes it to `~/.ssh/config`, never to `config.toml`, because acm has no such key.
 
 **Peer key.** `~/.ssh/id_acm_peers` (ed25519, no passphrase, because acmd uses it unattended) is
 generated once, and printed on every run as the restricted line each peer must authorise (nix-install for the Macs, the XPS's `authorized_keys`, home-lab):

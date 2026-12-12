@@ -84,6 +84,15 @@ teardown() {
     grep -A2 '^label = "agent-memory"$' "${peers}" | grep -qxF 'socket = "/run/user/0/acm.sock"'
 }
 
+@test "the shipped file lists nas-luxembourg on its sshd port, with uid 0's acmd socket" {
+    local peers="${PROJECT_ROOT}/config/acm-peers.toml"
+    # The TerraMaster NAS: fxmartin is uid 0 there (socket under /run/user/0) and
+    # sshd listens on 2222, not 22.
+    grep -A3 '^label = "nas-luxembourg"$' "${peers}" | grep -qxF 'ssh = "fxmartin@nas-luxembourg"'
+    grep -A3 '^label = "nas-luxembourg"$' "${peers}" | grep -qxF 'socket = "/run/user/0/acm.sock"'
+    grep -A3 '^label = "nas-luxembourg"$' "${peers}" | grep -qxF 'port = 2222'
+}
+
 @test "every peer in the shipped file has an absolute socket" {
     local peers="${PROJECT_ROOT}/config/acm-peers.toml"
     [ "$(grep -c '^label' "${peers}")" -eq "$(grep -c '^socket = "/' "${peers}")" ]
@@ -347,6 +356,44 @@ EOF
     grep -qF "IdentitiesOnly yes" "${SSH_CONFIG}"
     grep -qF "StrictHostKeyChecking accept-new" "${SSH_CONFIG}"
     [ "$(stat -c '%a' "${SSH_CONFIG}")" = "600" ]
+}
+
+@test "a peer's port goes to the ssh config, never to config.toml, which acm would refuse" {
+    cat >>"${ACM_PEERS_FILE}" <<'EOF'
+
+[[peers]]
+label = "nas"
+ssh = "someone@nas-host"
+socket = "/run/user/0/acm.sock"
+port = 2222
+EOF
+    bash "${SETUP}"
+    grep -qxF 'Host omarchy-xps13 home-lab nas-host' "${SSH_CONFIG}"
+    grep -A1 -xF 'Host nas-host' "${SSH_CONFIG}" | grep -qxF '    Port 2222'
+    [ "$(grep -c '^    Port ' "${SSH_CONFIG}")" -eq 1 ]
+    grep -qxF 'label = "nas"' "${CONFIG}"
+    run grep -c 'port' "${CONFIG}"
+    [ "${output}" = "0" ]
+}
+
+@test "a port that is not a number from 1 to 65535 is refused" {
+    local bad
+    for bad in '0' '65536' '"22 -oProxyCommand=evil"' '22x'; do
+        rm -f "${CONFIG}" "${SSH_CONFIG}"
+        cat >"${ACM_PEERS_FILE}" <<EOF
+[[peers]]
+label = "nas"
+ssh = "someone@nas-host"
+socket = "/run/user/0/acm.sock"
+port = ${bad}
+EOF
+        run bash "${SETUP}"
+        [ "${status}" -ne 0 ]
+        assert_contains "${output}" "nas"
+        run cat "${CONFIG}" "${SSH_CONFIG}"
+        assert_not_contains "${output}" "nas"
+        assert_not_contains "${output}" "evil"
+    done
 }
 
 @test "the user's own ssh config survives and a re-run leaves one block" {

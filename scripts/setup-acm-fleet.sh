@@ -58,13 +58,14 @@ converge_block() {
     return "${status}"
 }
 
-# Prints "label|ssh|socket" for each [[peers]] table on stdin. Only the keys acm
-# reads are kept, so comments and stray keys do not travel into config.toml.
+# Prints "label|ssh|socket|port" for each [[peers]] table on stdin. Only the keys
+# acm reads are kept, so comments and stray keys do not travel into config.toml.
+# port is this script's own key: acm has none, so it goes to the ssh config.
 peer_rows() {
     awk '
         function flush() {
-            if (in_peer) { print label "|" dest "|" socket }
-            label = ""; dest = ""; socket = ""
+            if (in_peer) { print label "|" dest "|" socket "|" port }
+            label = ""; dest = ""; socket = ""; port = ""
         }
         /^[[:space:]]*\[/ { flush(); in_peer = ($0 ~ /^[[:space:]]*\[\[peers\]\]/); next }
         in_peer {
@@ -75,6 +76,11 @@ peer_rows() {
             if (key == "label") { label = quoted[2] }
             if (key == "ssh") { dest = quoted[2] }
             if (key == "socket") { socket = quoted[2] }
+            if (key == "port") {
+                port = $0
+                sub(/^[^=]*=[[:space:]]*/, "", port)
+                sub(/[[:space:]]+$/, "", port)
+            }
         }
         END { flush() }
     '
@@ -83,26 +89,36 @@ peer_rows() {
 # These values reach ~/.ssh/config and the ssh command line: a leading "-" would
 # be read as an option, and a space or newline as another ssh config keyword.
 peer_row_valid() {
-    local label="$1" dest="$2" socket="$3"
+    local label="$1" dest="$2" socket="$3" port="${4:-}"
     [[ "${label}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || return 1
     [[ "${dest}" =~ ^([A-Za-z0-9][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || return 1
     # Absolute only: a peer without a known socket makes acmd run a remote command to
     # find it, which a key restricted to the port forward cannot do.
-    [[ "${socket}" =~ ^/[A-Za-z0-9._/-]*$ ]]
+    [[ "${socket}" =~ ^/[A-Za-z0-9._/-]*$ ]] || return 1
+    # Optional: a peer whose sshd is not on 22 (the NAS listens on 2222).
+    [[ -z "${port}" ]] || { [[ "${port}" =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)); }
 }
 
 # acmd opens one ssh forward per peer with BatchMode, so `ssh <host>` must find
 # the peer key by itself and must not stop at an unknown host key. accept-new
 # still refuses a host key that changed.
+# $2 holds one "host port" line per peer whose sshd is not on 22.
 write_peer_ssh_config() {
-    local hosts="$1"
+    local hosts="$1" ports="${2:-}"
     [[ -n "${hosts}" ]] || return 0
-    local block
+    local block host port
     block="${SSH_BEGIN}
 Host ${hosts}
     IdentityFile ~/.ssh/id_acm_peers
     IdentitiesOnly yes
-    StrictHostKeyChecking accept-new
+    StrictHostKeyChecking accept-new"
+    while read -r host port; do
+        [[ -n "${host}" ]] || continue
+        block+="
+Host ${host}
+    Port ${port}"
+    done <<<"${ports}"
+    block+="
 ${SSH_END}"
     converge_block "${SSH_CONFIG}" "${SSH_BEGIN}" "${SSH_END}" <<<"${block}" || true
     chmod 600 "${SSH_CONFIG}"
@@ -124,20 +140,21 @@ setup_peers() {
     fi
 
     mkdir -p "$(dirname "${ACM_CONFIG}")"
-    local taken="" label dest socket hosts=""
+    local taken="" label dest socket port hosts="" ports=""
     if [[ -f "${ACM_CONFIG}" ]]; then
         taken="$(without_block "${PEERS_BEGIN}" "${PEERS_END}" <"${ACM_CONFIG}" | peer_rows | cut -d'|' -f1)"
     fi
 
     local block="${PEERS_BEGIN}
 # Generated from config/acm-peers.toml by scripts/setup-acm-fleet.sh. Add your own peers outside this block."
-    while IFS='|' read -r label dest socket; do
-        if ! peer_row_valid "${label}" "${dest}" "${socket}"; then
-            log_error "Refusing peer '${label}' in ${PEERS_FILE}: it needs a valid label and ssh host, and socket is required and must be an absolute path"
+    while IFS='|' read -r label dest socket port; do
+        if ! peer_row_valid "${label}" "${dest}" "${socket}" "${port}"; then
+            log_error "Refusing peer '${label}' in ${PEERS_FILE}: it needs a valid label and ssh host, socket is required and must be an absolute path, and port (optional) must be a number from 1 to 65535"
             REFUSED=true
             continue
         fi
         hosts="${hosts:+${hosts} }${dest##*@}"
+        [[ -z "${port}" ]] || ports+="${dest##*@} ${port}"$'\n'
         if grep -qxF -- "${label}" <<<"${taken}"; then
             log_info "Peer ${label} is already in ${ACM_CONFIG} - keeping that entry"
             continue
@@ -162,7 +179,7 @@ socket = \"${socket}\""
     1) log_ok "Peers in ${ACM_CONFIG} are up to date" ;;
     esac
 
-    write_peer_ssh_config "${hosts}"
+    write_peer_ssh_config "${hosts}" "${ports}"
 }
 
 # The key only ever opens `ssh -N -L`, which requests no session, so a forced
