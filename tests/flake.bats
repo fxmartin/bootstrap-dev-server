@@ -747,3 +747,9 @@ run_setup_dev_env() {
     [ "$status" -eq 0 ]
     [ "$(grep -c "nix-dev-env" "${HOME}/.zshrc")" = "${count_before}" ]
 }
+
+@test "verify-server.sh checks that a C compiler is on PATH" {
+    # Without cgo's compiler, go test -race fails the fleet preflight.
+    run grep -qE 'command -v gcc .*command -v cc' "${PROJECT_ROOT}/tests/verify-server.sh"
+    [ "$status" -eq 0 ]
+}
